@@ -1,0 +1,11 @@
+Name: Authentication
+Host: 0.0.0.0
+Port: 8888
+
+
+
+AuthenticationRpc:
+  Etcd:
+    Hosts:
+      - 127.0.0.1:2379
+    Key: authenticationRpc.rpc

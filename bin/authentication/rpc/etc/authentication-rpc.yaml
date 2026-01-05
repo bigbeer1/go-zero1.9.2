@@ -1,0 +1,18 @@
+Name: authenticationRpc.rpc
+ListenOn: 0.0.0.0:8080
+
+Etcd:
+  Hosts:
+  - 127.0.0.1:2379
+  Key: authenticationRpc.rpc
+
+
+
+Mysql:
+  DataSource: root:PXDNA93V@RKUm8TeE7@tcp(127.0.0.1:3306)/test_db?charset=utf8mb4&parseTime=true&loc=Local
+
+
+CacheRedis:
+  - Host: 127.0.0.1:6379
+    Type: node
+    Pass: "G62m5301234567"

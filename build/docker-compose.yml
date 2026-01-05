@@ -1,0 +1,108 @@
+version: '3'
+
+######## 项目依赖的环境，启动项目之前要先启动此环境 #######
+
+# 自动创建网络，并手动指定IP网段
+networks:
+  deploy_net:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+
+services:
+  mysql:
+    image: mysql/mysql-server:8.0.28
+    container_name: mysql
+    environment:
+      # root 密码
+      MYSQL_ROOT_PASSWORD: PXDNA93V@RKUm8TeE7
+    ports:
+      - 3306:3306
+    volumes:
+      # 数据挂载
+      - ../data/mysql/data:/var/lib/mysql
+    command:
+      # 将mysql8.0默认密码策略 修改为 原先 策略 (mysql8.0对其默认策略做了更改 会导致密码无法匹配)
+      --default-authentication-plugin=mysql_native_password
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_general_ci
+      --explicit_defaults_for_timestamp=true
+      --lower_case_table_names=1
+      --max_connections=10000
+      --mysqlx_max_connections=10000
+    privileged: true
+    restart: always
+    networks:
+      deploy_net:
+        ipv4_address: 172.20.0.77
+
+  redis: # 服务名称
+    image: redis # 创建容器时所需的镜像
+    container_name: redis # 容器名称
+    restart: always
+    networks:
+      deploy_net:
+        ipv4_address: 172.20.99.11
+    environment:
+      - REDISCLI_AUTH=G62m5301234567
+    ports:
+      - "6379:6379"
+      - "16379:16379"
+    volumes: # 数据卷，目录挂载
+      - ../deploy/redis/redis.conf:/etc/redis/redis.conf
+    command: redis-server /etc/redis/redis.conf
+
+
+  etcd: # etcd注册中间
+    image: bitnami/etcd
+    container_name: etcd
+    environment:
+      - ALLOW_NONE_AUTHENTICATION=yes
+      - ETCD_ADVERTISE_CLIENT_URLS=http://etcd:2379
+      - ETCD_LISTEN_CLIENT_URLS=http://0.0.0.0:2379  # 容器内监听端口
+    ports: # 设置端口映射
+      - "2379:2379"
+    networks:
+      - deploy_net
+    restart: always
+
+  etcd-manager:
+    image: tzfun/etcd-workbench:latest
+    container_name: etcd-manager
+    ports:
+      - "8082:8002"  # 可视化工具的主机端口
+    environment:
+      - ENDPOINTS=http://etcd:2379  # 关键修正：使用容器内端口 2379
+    depends_on:
+      - etcd
+    restart: always
+    networks:
+      - deploy_net
+
+  taosnode: # 服务名称
+    image: 10.207.28.157:30080/tools/tdengine-arm:3.3.2.0 # 创建容器时所需的镜像
+    container_name: taosnode # 容器名称
+    restart: always
+    networks:
+      - deploy_net
+    ports:
+      #      - "6030:6030"
+      - "6060:6060"
+      - "6041:6041"
+    #      - "6043-6049:6043-6049"
+    #      - "6043-6049:6043-6049/udp"
+    volumes: # 数据卷，目录挂载
+      #      - ../deploy/tdengine/hosts:/etc/hosts
+      #      - ../deploy/tdengine/hostname:/etc/hostname
+      - ../deploy/tdengine/taos/explorer-register.cfg:/etc/taos/explorer-register.cfg
+      - ../deploy/tdengine/taos/taos.cfg:/etc/taos/taos.cfg
+      - ../deploy/tdengine/taos/taosadapter.toml:/etc/taos/taosadapter.toml
+      - ../deploy/tdengine/taos/taoskeeper.toml:/etc/taos/taoskeeper.toml
+      - ../deploy/tdengine/taos/explorer.toml:/etc/taos/explorer.toml #
+      - ../data/tdengine/taos:/var/lib/taos
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"      # 日志文件大小
+        max-file: "1"        # 日志的数量
